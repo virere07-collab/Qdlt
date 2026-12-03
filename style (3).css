@@ -1,0 +1,17 @@
+#chat .mesAvatarWrapper .qd-button {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 28px;
+    margin: 4px auto 0;
+    padding: 0;
+    color: var(--SmartThemeBodyColor, #ddd);
+    background: transparent;
+    border: 1px solid var(--SmartThemeBorderColor, #555);
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    opacity: 0.5;
+    touch-action: manipulation;
+}
+#chat .qd-button:hover, #chat .qd-button:focus-visible { opacity: 1; }
+.qd-confirm blockquote { overflow-wrap: anywhere; text-align: left; }
