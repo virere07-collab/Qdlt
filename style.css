@@ -14,4 +14,6 @@
     touch-action: manipulation;
 }
 #chat .qd-button:hover, #chat .qd-button:focus-visible { opacity: 1; }
+#chat .mes_buttons .qd-button { margin: 0; padding: 0; color: inherit; background: transparent; border: 0; cursor: pointer; }
 .qd-confirm blockquote { overflow-wrap: anywhere; text-align: left; }
+    
