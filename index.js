@@ -1,7 +1,7 @@
 import { busyReason, indexOfElement, snapshot, isSameChat, deleteTail } from './delete.js';
 
 const KEY = 'quickDelete';
-const DEFAULTS = { enabled: true, deleteAfter: true, showOn: 'both' };
+const DEFAULTS = { enabled: true, deleteAfter: true, showOn: 'both', placement: 'auto' };
 const INSTANCE = '__stQuickDelete';
 const context = () => SillyTavern.getContext();
 
@@ -26,20 +26,34 @@ function wanted(message) {
     return enabled && (showOn === 'both' || (showOn === 'user') === isUser);
 }
 
+// Themes may hide or remove the avatar column; the message action bar is the fallback.
+function targetFor(message) {
+    const avatarColumn = message.querySelector('.mesAvatarWrapper');
+    const actions = message.querySelector('.mes_buttons');
+    const { placement } = settings();
+    const hidden = !avatarColumn || getComputedStyle(avatarColumn).display === 'none'
+        || getComputedStyle(avatarColumn).visibility === 'hidden'
+        || (message.offsetWidth > 0 && avatarColumn.offsetWidth === 0);
+    if (placement === 'actions' || (placement === 'auto' && hidden)) return actions || avatarColumn;
+    return avatarColumn || actions;
+}
+
 function refreshButtons() {
     for (const message of document.querySelectorAll('#chat .mes')) {
-        const wrapper = message.querySelector('.mesAvatarWrapper');
-        if (!wrapper) continue;
-        const button = wrapper.querySelector('.qd-button');
-        if (!wanted(message)) { button?.remove(); continue; }
-        if (!button) {
-            wrapper.append(el('button', {
-                type: 'button',
-                className: 'qd-button fa-solid fa-trash-can',
-                title: 'Quick Delete',
-                ariaLabel: 'Quick Delete',
-            }));
-        }
+        let button = message.querySelector('.qd-button');
+        const target = wanted(message) ? targetFor(message) : null;
+        if (!target) { button?.remove(); continue; }
+        button ??= el('button', {
+            type: 'button',
+            className: 'qd-button fa-solid fa-trash-can',
+            title: 'Quick Delete',
+            ariaLabel: 'Quick Delete',
+        });
+        if (button.parentElement === target) continue;
+        // In the action bar it borrows the theme's own message button style.
+        const inActions = target.classList.contains('mes_buttons');
+        button.classList.toggle('mes_button', inActions);
+        if (inActions) target.prepend(button); else target.append(button);
     }
 }
 
@@ -116,6 +130,12 @@ function settingsPanel() {
     select.value = s.showOn;
     select.addEventListener('change', () => update('showOn', select.value));
 
+    const placement = el('select', { className: 'text_pole' },
+        ...[['auto', 'Automatic'], ['avatar', 'Under the avatar'], ['actions', 'In the message buttons (top right)']]
+            .map(([value, textContent]) => el('option', { value, textContent })));
+    placement.value = s.placement;
+    placement.addEventListener('change', () => update('placement', placement.value));
+
     return el('div', { className: 'qd-settings' },
         el('div', { className: 'inline-drawer' },
             el('div', { className: 'inline-drawer-toggle inline-drawer-header' },
@@ -124,7 +144,8 @@ function settingsPanel() {
             el('div', { className: 'inline-drawer-content' },
                 checkbox('enabled', 'Show Quick Delete buttons'),
                 checkbox('deleteAfter', 'Offer "Delete After Here"'),
-                el('label', {}, el('span', { textContent: 'Show button on' }), select))));
+                el('label', {}, el('span', { textContent: 'Show button on' }), select),
+                el('label', {}, el('span', { textContent: 'Button position' }), placement))));
 }
 
 function create() {
@@ -152,11 +173,14 @@ function create() {
     const panel = settingsPanel();
     (document.querySelector('#extensions_settings2') || document.querySelector('#extensions_settings'))?.append(panel);
     refreshButtons();
+    // Switching themes does not change #chat, so re-check the position now and then.
+    const timer = setInterval(refreshButtons, 2000);
 
     return {
         destroy() {
             abort.abort();
             observer.disconnect();
+            clearInterval(timer);
             cancelAnimationFrame(frame);
             panel.remove();
             document.querySelectorAll('.qd-button').forEach((b) => b.remove());
